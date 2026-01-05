@@ -3,163 +3,223 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>تطبيق XO المطور</title>
+    <title>تطبيق XO الاحترافي</title>
     <style>
         :root {
             --bg-color: #F2F2F7;
-            --cell-bg: #FFFFFF;
+            --card-bg: #FFFFFF;
             --x-color: #007AFF;
             --o-color: #FF3B30;
-            --text-color: #1C1C1E;
+            --text-main: #1C1C1E;
         }
 
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
             background-color: var(--bg-color);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            margin: 0;
-            color: var(--text-color);
+            display: flex; flex-direction: column; align-items: center;
+            padding-top: 40px; margin: 0; min-height: 100vh;
         }
 
-        h1 { font-weight: 700; margin-bottom: 20px; font-size: 1.8rem; }
+        /* لوحة النقاط */
+        .score-board {
+            display: flex; gap: 20px; margin-bottom: 20px;
+            background: var(--card-bg); padding: 15px 30px;
+            border-radius: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        .score-item { text-align: center; }
+        .score-num { font-size: 1.5rem; font-weight: 800; display: block; }
+        .score-label { font-size: 0.8rem; color: #8E8E93; }
 
-        #status {
-            font-size: 1.2rem;
-            margin-bottom: 20px;
-            height: 1.5rem;
-            font-weight: 500;
+        #status { font-size: 1.1rem; font-weight: 600; margin-bottom: 20px; color: var(--text-main); }
+
+        .controls { margin-bottom: 20px; }
+        select {
+            padding: 8px 12px; border-radius: 10px; border: 1px solid #C7C7CC;
+            background: white; font-size: 0.9rem;
         }
 
         .grid {
-            display: grid;
-            grid-template-columns: repeat(3, 90px);
-            grid-template-rows: repeat(3, 90px);
-            gap: 15px;
-            background-color: #D1D1D6;
-            padding: 15px;
-            border-radius: 20px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+            display: grid; grid-template-columns: repeat(3, 90px);
+            gap: 12px; background: #D1D1D6; padding: 12px; border-radius: 20px;
         }
 
         .cell {
-            background-color: var(--cell-bg);
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 2.5rem;
-            font-weight: 800;
-            cursor: pointer;
-            transition: transform 0.1s ease, background-color 0.2s;
+            width: 90px; height: 90px; background: white;
+            border-radius: 14px; display: flex; align-items: center; justify-content: center;
+            font-size: 2.5rem; font-weight: bold; transition: 0.1s;
             -webkit-tap-highlight-color: transparent;
         }
-
         .cell:active { transform: scale(0.9); }
+        .X { color: var(--x-color); }
+        .O { color: var(--o-color); }
 
-        .cell.X { color: var(--x-color); }
-        .cell.O { color: var(--o-color); }
-
+        .buttons-group { display: flex; gap: 10px; margin-top: 30px; }
         button {
-            margin-top: 40px;
-            padding: 12px 30px;
-            font-size: 1rem;
-            font-weight: 600;
-            color: white;
-            background-color: var(--x-color);
-            border: none;
-            border-radius: 12px;
-            cursor: pointer;
-            transition: opacity 0.2s;
+            padding: 12px 20px; border-radius: 12px; border: none;
+            font-weight: 600; cursor: pointer;
         }
-
-        button:active { opacity: 0.7; }
+        .reset-btn { background: var(--x-color); color: white; }
+        .clear-btn { background: #E5E5EA; color: #3A3A3C; }
     </style>
 </head>
 <body>
 
-    <h1>لعبة XO</h1>
-    <div id="status">دورك الآن (X)</div>
-
-    <div class="grid" id="grid">
+    <div class="score-board">
+        <div class="score-item">
+            <span class="score-num" id="player-score" style="color: var(--x-color);">0</span>
+            <span class="score-label">أنت (X)</span>
         </div>
+        <div style="border-left: 1px solid #E5E5EA;"></div>
+        <div class="score-item">
+            <span class="score-num" id="cpu-score" style="color: var(--o-color);">0</span>
+            <span class="score-label">الكمبيوتر</span>
+        </div>
+    </div>
 
-    <button onclick="resetGame()">إعادة اللعبة</button>
+    <div id="status">دورك (X)</div>
+
+    <div class="controls">
+        <select id="difficulty">
+            <option value="easy">المستوى: سهل</option>
+            <option value="hard" selected>المستوى: مستحيل</option>
+        </select>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <div class="buttons-group">
+        <button class="reset-btn" onclick="resetGame()">لعبة جديدة</button>
+        <button class="clear-btn" onclick="clearScores()">تصفير النقاط</button>
+    </div>
 
     <script>
-        let board = ["", "", "", "", "", "", "", "", ""];
+        let board = Array(9).fill("");
         let isGameActive = true;
-        const gridElement = document.getElementById('grid');
-        const statusElement = document.getElementById('status');
+        let scores = JSON.parse(localStorage.getItem('xo-scores')) || { player: 0, cpu: 0 };
 
-        function createBoard() {
-            gridElement.innerHTML = '';
-            board.forEach((cell, index) => {
-                const cellElement = document.createElement('div');
-                cellElement.classList.add('cell');
-                if (cell !== "") cellElement.classList.add(cell);
-                cellElement.innerText = cell;
-                cellElement.addEventListener('click', () => handlePlayerMove(index));
-                gridElement.appendChild(cellElement);
-            });
+        const grid = document.getElementById('grid');
+        const statusText = document.getElementById('status');
+        const diffSelect = document.getElementById('difficulty');
+
+        function updateScoreDisplay() {
+            document.getElementById('player-score').innerText = scores.player;
+            document.getElementById('cpu-score').innerText = scores.cpu;
+            localStorage.setItem('xo-scores', JSON.stringify(scores));
         }
 
-        function handlePlayerMove(index) {
-            if (board[index] !== "" || !isGameActive) return;
-            
-            board[index] = "X";
-            createBoard();
+        function init() {
+            grid.innerHTML = '';
+            board.forEach((val, i) => {
+                const cell = document.createElement('div');
+                cell.className = `cell ${val}`;
+                cell.innerText = val;
+                cell.onclick = () => playerMove(i);
+                grid.appendChild(cell);
+            });
+            updateScoreDisplay();
+        }
+
+        function playerMove(i) {
+            if (board[i] !== "" || !isGameActive) return;
+            board[i] = "X";
+            init();
             if (!checkWinner()) {
-                statusElement.innerText = "الكمبيوتر يفكر...";
-                setTimeout(computerMove, 600);
+                statusText.innerText = "الكمبيوتر يخطط...";
+                setTimeout(computerTurn, 600);
             }
         }
 
-        function computerMove() {
-            let emptyCells = board.map((v, i) => v === "" ? i : null).filter(v => v !== null);
-            if (emptyCells.length > 0 && isGameActive) {
-                let randomIndex = emptyCells[Math.floor(Math.random() * emptyCells.length)];
-                board[randomIndex] = "O";
-                createBoard();
-                if (!checkWinner()) {
-                    statusElement.innerText = "دورك الآن (X)";
+        function computerTurn() {
+            let move = diffSelect.value === "easy" ? getEasyMove() : getBestMove();
+            if (move !== undefined) {
+                board[move] = "O";
+                init();
+                if (!checkWinner()) statusText.innerText = "دورك (X)";
+            }
+        }
+
+        function getEasyMove() {
+            let available = board.map((v, i) => v === "" ? i : null).filter(v => v !== null);
+            return available[Math.floor(Math.random() * available.length)];
+        }
+
+        function getBestMove() {
+            let bestScore = -Infinity;
+            let move;
+            for (let i = 0; i < 9; i++) {
+                if (board[i] === "") {
+                    board[i] = "O";
+                    let score = minimax(board, 0, false);
+                    board[i] = "";
+                    if (score > bestScore) { bestScore = score; move = i; }
                 }
             }
+            return move;
+        }
+
+        function minimax(tempBoard, depth, isMax) {
+            let res = evaluate();
+            if (res === "O") return 10 - depth;
+            if (res === "X") return depth - 10;
+            if (res === "tie") return 0;
+
+            if (isMax) {
+                let best = -Infinity;
+                for (let i=0; i<9; i++) {
+                    if (tempBoard[i] === "") {
+                        tempBoard[i] = "O";
+                        best = Math.max(best, minimax(tempBoard, depth+1, false));
+                        tempBoard[i] = "";
+                    }
+                }
+                return best;
+            } else {
+                let best = Infinity;
+                for (let i=0; i<9; i++) {
+                    if (tempBoard[i] === "") {
+                        tempBoard[i] = "X";
+                        best = Math.min(best, minimax(tempBoard, depth+1, true));
+                        tempBoard[i] = "";
+                    }
+                }
+                return best;
+            }
+        }
+
+        function evaluate() {
+            const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            for (let [a,b,c] of wins) {
+                if (board[a] && board[a] === board[b] && board[a] === board[c]) return board[a];
+            }
+            return board.includes("") ? null : "tie";
         }
 
         function checkWinner() {
-            const winPatterns = [
-                [0,1,2], [3,4,5], [6,7,8], [0,3,6], [1,4,7], [2,5,8], [0,4,8], [2,4,6]
-            ];
-
-            for (let pattern of winPatterns) {
-                const [a, b, c] = pattern;
-                if (board[a] && board[a] === board[b] && board[a] === board[c]) {
-                    statusElement.innerText = board[a] === "X" ? "🎉 فزت بالمباراة!" : "😢 خسرنا.. حاول ثانية";
-                    isGameActive = false;
-                    return true;
-                }
-            }
-
-            if (!board.includes("")) {
-                statusElement.innerText = "🤝 تعادل!";
+            let result = evaluate();
+            if (result) {
                 isGameActive = false;
+                if (result === "X") { scores.player++; statusText.innerText = "🎉 فزت أنت!"; }
+                else if (result === "O") { scores.cpu++; statusText.innerText = "😢 فاز الكمبيوتر"; }
+                else { statusText.innerText = "🤝 تعادل!"; }
+                updateScoreDisplay();
                 return true;
             }
             return false;
         }
 
         function resetGame() {
-            board = ["", "", "", "", "", "", "", "", ""];
+            board = Array(9).fill("");
             isGameActive = true;
-            statusElement.innerText = "دورك الآن (X)";
-            createBoard();
+            statusText.innerText = "دورك (X)";
+            init();
         }
 
-        createBoard();
+        function clearScores() {
+            scores = { player: 0, cpu: 0 };
+            updateScoreDisplay();
+        }
+
+        init();
     </script>
 </body>
 </html>
