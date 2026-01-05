@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>تطبيق XO المطور</title>
+    <style>
+        :root {
+            --bg-color: #F2F2F7;
+            --cell-bg: #FFFFFF;
+            --x-color: #007AFF;
+            --o-color: #FF3B30;
+            --text-color: #1C1C1E;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            color: var(--text-color);
+        }
+
+        h1 { font-weight: 700; margin-bottom: 20px; font-size: 1.8rem; }
+
+        #status {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            height: 1.5rem;
+            font-weight: 500;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 90px);
+            grid-template-rows: repeat(3, 90px);
+            gap: 15px;
+            background-color: #D1D1D6;
+            padding: 15px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+        }
+
+        .cell {
+            background-color: var(--cell-bg);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.1s ease, background-color 0.2s;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .cell:active { transform: scale(0.9); }
+
+        .cell.X { color: var(--x-color); }
+        .cell.O { color: var(--o-color); }
+
+        button {
+            margin-top: 40px;
+            padding: 12px 30px;
+            font-size: 1rem;
+            font-weight: 600;
+            color: white;
+            background-color: var(--x-color);
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        button:active { opacity: 0.7; }
+    </style>
+</head>
+<body>
+
+    <h1>لعبة XO</h1>
+    <div id="status">دورك الآن (X)</div>
+
+    <div class="grid" id="grid">
+        </div>
+
+    <button onclick="resetGame()">إعادة اللعبة</button>
+
+    <script>
+        let board = ["", "", "", "", "", "", "", "", ""];
+        let isGameActive = true;
+        const gridElement = document.getElementById('grid');
+        const statusElement = document.getElementById('status');
+
+        function createBoard() {
+            gridElement.innerHTML = '';
+            board.forEach((cell, index) => {
+                const cellElement = document.createElement('div');
+                cellElement.classList.add('cell');
+                if (cell !== "") cellElement.classList.add(cell);
+                cellElement.innerText = cell;
+                cellElement.addEventListener('click', () => handlePlayerMove(index));
+                gridElement.appendChild(cellElement);
+            });
+        }
+
+        function handlePlayerMove(index) {
+            if (board[index] !== "" || !isGameActive) return;
+            
+            board[index] = "X";
+            createBoard();
+            if (!checkWinner()) {
+                statusElement.innerText = "الكمبيوتر يفكر...";
+                setTimeout(computerMove, 600);
+            }
+        }
+
+        function computerMove() {
+            let emptyCells = board.map((v, i) => v === "" ? i : null).filter(v => v !== null);
+            if (emptyCells.length > 0 && isGameActive) {
+                let randomIndex = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+                board[randomIndex] = "O";
+                createBoard();
+                if (!checkWinner()) {
+                    statusElement.innerText = "دورك الآن (X)";
+                }
+            }
+        }
+
+        function checkWinner() {
+            const winPatterns = [
+                [0,1,2], [3,4,5], [6,7,8], [0,3,6], [1,4,7], [2,5,8], [0,4,8], [2,4,6]
+            ];
+
+            for (let pattern of winPatterns) {
+                const [a, b, c] = pattern;
+                if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+                    statusElement.innerText = board[a] === "X" ? "🎉 فزت بالمباراة!" : "😢 خسرنا.. حاول ثانية";
+                    isGameActive = false;
+                    return true;
+                }
+            }
+
+            if (!board.includes("")) {
+                statusElement.innerText = "🤝 تعادل!";
+                isGameActive = false;
+                return true;
+            }
+            return false;
+        }
+
+        function resetGame() {
+            board = ["", "", "", "", "", "", "", "", ""];
+            isGameActive = true;
+            statusElement.innerText = "دورك الآن (X)";
+            createBoard();
+        }
+
+        createBoard();
+    </script>
+</body>
+</html>
